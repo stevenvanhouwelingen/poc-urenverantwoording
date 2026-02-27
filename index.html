@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="nl">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Urenregistratie</title>
+        <script src="https://cdn.jsdelivr.net/npm/ag-grid-community@31.3.2/dist/ag-grid-community.min.js"></script>
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@31.3.2/styles/ag-grid.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ag-grid-community@31.3.2/styles/ag-theme-alpine.css" />
+        <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+        <style>
+            *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+            :root {
+                --teal:     #4db5b5;
+                --teal-dk:  #3a9898;
+                --teal-xdk: #2e8080;
+                --hdr-sep:  rgba(255,255,255,0.25);
+                --data-sep: #d6e9e9;
+                --weekend:  #f5fbfb;
+                --foot1:    #3a9898;
+                --foot2:    #2e8080;
+                --link:     #1e8080;
+                --week-bg:  #cce8e8;
+                --week-txt: #145858;
+                --PILL-STRIP-H: 36px;
+                --ROW-H:    21px;
+                --HDR-H:    52px;   /* group row 22 + sub row 26 + 4px border */
+                --FOOT-H:   50px;   /* 2 pinned rows × 24px + 2px border */
+            }
+            html, body { height: 100%; font-family: 'Nunito', sans-serif; font-size: 12px; background: #f2fafa; }
+
+            .page-wrapper {
+                display: flex;
+                flex-direction: column;
+                height: 100vh;
+            }
+
+            /* ── Pill strip ── */
+            .toggle-strip {
+                background: var(--teal-dk);
+                height: var(--PILL-STRIP-H);
+                padding: 0 12px;
+                display: flex; align-items: center; gap: 6px;
+                flex-shrink: 0;
+                border-bottom: 2px solid var(--teal-xdk);
+                overflow-x: auto;
+                scrollbar-width: none;
+            }
+            .toggle-strip::-webkit-scrollbar { display: none; }
+
+            .tog-pill {
+                display: inline-flex; align-items: center; gap: 5px;
+                padding: 3px 11px;
+                border-radius: 20px;
+                border: 1.5px solid rgba(255,255,255,0.38);
+                background: rgba(255,255,255,0.14);
+                color: rgba(255,255,255,0.92);
+                font-family: 'Nunito', sans-serif;
+                font-size: 11px; font-weight: 600;
+                cursor: pointer; white-space: nowrap; user-select: none;
+                transition: background 0.15s, border-color 0.15s;
+            }
+            .tog-pill:hover  { background: rgba(255,255,255,0.26); border-color: rgba(255,255,255,0.65); }
+            .tog-pill.closed { background: rgba(0,0,0,0.20); border-color: rgba(255,255,255,0.18); color: rgba(255,255,255,0.50); }
+            .tog-pill.closed:hover { background: rgba(255,255,255,0.16); color: rgba(255,255,255,0.82); }
+            .pill-arrow { font-size: 9px; line-height: 1; }
+
+            /* ── Grid area ── */
+            /* The grid wrapper only takes as much height as needed; the outer wrapper
+               is flex-column so extra space simply stays empty below the grid.        */
+            .grid-area {
+                flex: 1;
+                min-height: 0;
+                display: flex;
+                flex-direction: column;
+            }
+            /* The actual grid div gets its height set dynamically via JS */
+            #myGrid { width: 100%; }
+
+            /* ═══ AG Grid Theme ═══ */
+            .ag-theme-alpine {
+                --ag-font-family:                    'Nunito', sans-serif;
+                --ag-font-size:                      12px;
+                --ag-header-background-color:        var(--teal);
+                --ag-header-foreground-color:        #ffffff;
+                --ag-header-height:                  26px;
+                --ag-row-height:                     21px;
+                --ag-border-color:                   var(--data-sep);
+                --ag-row-border-color:               var(--data-sep);
+                --ag-cell-horizontal-padding:        5px;
+                --ag-odd-row-background-color:       #ffffff;
+                --ag-row-hover-color:                #d4eeee;
+                --ag-header-column-separator-display: block;
+                --ag-header-column-separator-color:   var(--hdr-sep);
+                --ag-header-column-separator-height:  55%;
+                --ag-header-column-resize-handle-display: none;
+            }
+            .ag-theme-alpine .ag-header-row { background: var(--teal) !important; }
+            .ag-theme-alpine .ag-header-row:nth-child(1) .ag-header-group-cell,
+            .ag-theme-alpine .ag-header-row:nth-child(1) .ag-header-cell {
+                background: var(--teal) !important;
+                font-size: 11px !important; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase;
+                border-right: 1px solid var(--hdr-sep) !important;
+                border-bottom: 1px solid var(--hdr-sep) !important;
+            }
+            .ag-theme-alpine .ag-header-row:nth-child(2) .ag-header-cell {
+                background: var(--teal) !important;
+                font-size: 12px !important; font-weight: 600;
+                border-right: 1px solid var(--hdr-sep) !important;
+                padding: 2px 4px;
+            }
+            /* Sub-header cell labels: centered */
+            .ag-theme-alpine .ag-header-cell-label { justify-content: center; text-align: center; width: 100%; }
+            .ag-theme-alpine .ag-header-cell-text {
+                white-space: normal !important; overflow: visible !important; text-overflow: unset !important;
+                text-align: center; display: block; line-height: 1.2;
+            }
+            /* Group header labels: take full width so centering works across spanned columns */
+            .ag-theme-alpine .ag-header-group-cell-label {
+                width: 100%;
+                justify-content: center;
+                text-align: center;
+                display: flex !important;
+            }
+            .ag-theme-alpine .ag-header-group-cell-label .ag-header-group-text {
+                flex: 1;
+                text-align: center;
+            }
+            .ag-theme-alpine .ag-cell {
+                border-right: 1px solid var(--data-sep) !important;
+                font-family: 'Nunito', sans-serif; font-size: 12px; font-weight: 400;
+            }
+            .ag-theme-alpine .ag-pinned-left-header        { border-right: 1px solid var(--hdr-sep) !important; box-shadow: none !important; }
+            .ag-theme-alpine .ag-pinned-left-cols-container{ border-right: 1px solid var(--data-sep) !important; box-shadow: none !important; }
+            .ag-theme-alpine .ag-floating-bottom { border-top: 2px solid var(--teal-dk) !important; }
+            .ag-theme-alpine .ag-floating-bottom .ag-row:nth-child(1) .ag-cell {
+                background: var(--foot1) !important; color: #fff !important; font-weight: 700;
+            }
+            .ag-theme-alpine .ag-floating-bottom .ag-row:nth-child(2) .ag-cell {
+                background: var(--foot2) !important; color: rgba(255,255,255,0.92) !important; font-weight: 600;
+            }
+            .weekend-row .ag-cell { background-color: var(--weekend) !important; }
+            /* Week rows: no vertical lines, no bottom separator */
+            .week-row .ag-cell {
+                background-color: var(--week-bg) !important;
+                border-right: none !important;
+                border-bottom: none !important;
+                cursor: pointer;
+            }
+            .week-row:hover .ag-cell { background-color: #b8dede !important; }
+            .ag-theme-alpine .week-row.ag-row { border-bottom-color: transparent !important; }
+
+            /* Links */
+            .lnk { color: var(--link); font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: underline; }
+            .lnk:hover { color: #0d5555; }
+            .merged-lbl { display: block; text-align: center; }
+
+            /* Week toggle */
+            .week-inner {
+                display: flex; align-items: center; gap: 7px;
+                width: 100%; height: 100%; padding: 0 8px; cursor: pointer;
+            }
+            .week-chevron { font-size: 9px; color: var(--week-txt); flex-shrink: 0; }
+            .week-text    { font-size: 12px; font-weight: 700; color: var(--week-txt); }
+        </style>
+    </head>
+    <body>
+        <div class="page-wrapper">
+            <div class="toggle-strip" id="toggleStrip"></div>
+            <div class="grid-area">
+                <div id="myGrid" class="ag-theme-alpine"></div>
+            </div>
+        </div>
+
+        <script>
+            // ─────────────────────────────────────────────
+            //  STATE
+            // ─────────────────────────────────────────────
+            let gridApi = null;
+            const collapsedGroups = new Set();
+            const collapsedWeeks  = new Set();
+            window.toggleWeek = id => _toggleWeek(id);
+
+            // ─────────────────────────────────────────────
+            //  GROUP CONFIG
+            // ─────────────────────────────────────────────
+            const GC = {
+                'UREN':                        { fields:['par','vak','ziek','bv','cal'],           hdrs:['par.','vak.','ziek','bv','cal'],                ws:[52,46,46,40,40] },
+                'BEREIKBAAR':                  { fields:['bMaVr','bZaZo','bFst'],                  hdrs:['ma-vr','za-zo','fst'],                          ws:[48,48,42] },
+                'CONSIGNATIE':                 { fields:['c218','c418','c618','pauze'],             hdrs:['2/18\nma-vr','4/18\nza-zo','6/18\nfst','pauze'],ws:[58,58,48,50] },
+                'AANWEZIG':                    { fields:['aMaVr','aZaZo','aFst'],                  hdrs:['ma-vr','za/zo','fst'],                          ws:[48,48,42] },
+                'ONREGELMATIGHEIDS-\nTOESLAGEN':{ fields:['t22','t38','t47','t52','t60'],          hdrs:['22%','38%','47%','52%','60%'],                  ws:[44,44,44,44,44] },
+                'OVERWERK':                    { fields:['ov100','ov125','ov150','ov175','ov200'],  hdrs:['100%','125%','150%','175%','200%'],              ws:[48,48,48,48,48] },
+                'VERSCHUIVINGS-\nTOESLAGEN':   { fields:['vs25','vs50','vs75','vs100'],            hdrs:['25%','50%','75%','100%'],                       ws:[44,44,44,44] },
+                'THUISWERKEN':                 { fields:['thD'],                                   hdrs:['Diensten'],                                     ws:[64] },
+                'THUISWERKFORMULIER':          { fields:['thA'],                                   hdrs:['Aantal'],                                       ws:[54] },
+                'REISBEWEGING\nREINT':         { fields:['reis'],                                  hdrs:['Diensten'],                                     ws:[70] },
+                'EXTERNE\nSCHOLING':           { fields:['ext'],                                   hdrs:['Diensten'],                                     ws:[70] },
+            };
+
+            const PILL_LABELS = {
+                'UREN': 'Uren',
+                'BEREIKBAAR': 'Bereikbaar',
+                'CONSIGNATIE': 'Consignatie',
+                'AANWEZIG': 'Aanwezig',
+                'ONREGELMATIGHEIDS-\nTOESLAGEN': 'Onregelm.',
+                'OVERWERK': 'Overwerk',
+                'VERSCHUIVINGS-\nTOESLAGEN': 'Verschuiving',
+                'THUISWERKEN': 'Thuiswerken',
+                'THUISWERKFORMULIER': 'Thuiswerkform.',
+                'REISBEWEGING\nREINT': 'Reisbeweging',
+                'EXTERNE\nSCHOLING': 'Ext. scholing',
+            };
+
+            const sf = k => '_s_' + k.replace(/[^\w]/g, '_');
+
+            // ─────────────────────────────────────────────
+            //  RAW DATA
+            // ─────────────────────────────────────────────
+            const RAW = [
+                { datum:'01 zo', dienst:'AH8c1', publ:'DE8c1', par:8.00,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:0.50,  aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:8.00,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'02 ma', dienst:'N9',    publ:null,    par:9.00,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:1.00,t38:null,t47:6.50,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'03 di', dienst:'N9',    publ:null,    par:9.00,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:1.00,t38:null,t47:6.50,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'04 wo', dienst:'-',     publ:null,    par:null,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'05 do', dienst:'DE8s',  publ:'DE8s',  par:7.00,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'06 vr', dienst:'-',     publ:null,    par:null,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'07 za', dienst:'AH8c1', publ:'-',     par:null,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:0.50,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:3.00,ov200:5.00,  vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'08 zo', dienst:'AH8c1', publ:'AH8c1', par:7.75,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:0.50,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:7.75,  ov100:null,ov125:null,ov150:2.25,ov175:null,ov200:null,  vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'09 ma', dienst:'N9',    publ:null,    par:9.00,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:1.00,t38:null,t47:6.50,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'10 di', dienst:'N9',    publ:null,    par:9.00,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:1.00,t38:null,t47:6.50,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'11 wo', dienst:'N9',    publ:null,    par:9.00,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:1.00,t38:null,t47:6.50,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'12 do', dienst:'-',     publ:null,    par:null,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'13 vr', dienst:'-',     publ:null,    par:null,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'14 za', dienst:'-',     publ:null,    par:null,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'15 zo', dienst:'AH8c1', publ:null,    par:8.00,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:0.50,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:8.00,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'16 ma', dienst:'N9',    publ:null,    par:9.00,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:1.00,t38:null,t47:6.50,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'17 di', dienst:'N9',    publ:null,    par:9.00,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:1.00,t38:null,t47:6.50,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'18 wo', dienst:'-',     publ:null,    par:null,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'19 do', dienst:'DE8c1', publ:'-',     par:8.00,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:0.50,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'20 vr', dienst:'-',     publ:null,    par:null,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'21 za', dienst:'-',     publ:null,    par:null,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'22 zo', dienst:'DE8c1', publ:'DE8c1', par:8.00,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:0.50,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:8.00,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'23 ma', dienst:'N9',    publ:null,    par:9.00,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:1.00,t38:null,t47:6.50,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'24 di', dienst:'N9',    publ:null,    par:9.00,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:1.00,t38:null,t47:6.50,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'25 wo', dienst:'N9',    publ:null,    par:9.00,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:1.00,t38:null,t47:6.50,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'26 do', dienst:'-',     publ:null,    par:null,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'27 vr', dienst:'-',     publ:null,    par:null,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+                { datum:'28 za', dienst:'-',     publ:null,    par:null,  vak:null,ziek:null,bv:null,cal:null, bMaVr:null,bZaZo:null,bFst:null, c218:null,c418:null,c618:null,pauze:null,   aMaVr:null,aZaZo:null,aFst:null, t22:null,t38:null,t47:null,t52:null,t60:null,  ov100:null,ov125:null,ov150:null,ov175:null, ov200:null, vs25:null,vs50:null,vs75:null,vs100:null, thD:null,thA:null,reis:null,ext:null, _note:'Correctie' },
+            ];
+
+            const WEEKS = [
+                { id:5, label:'week 5', dates:['01 zo'] },
+                { id:6, label:'week 6', dates:['02 ma','03 di','04 wo','05 do','06 vr','07 za','08 zo'] },
+                { id:7, label:'week 7', dates:['09 ma','10 di','11 wo','12 do','13 vr','14 za','15 zo'] },
+                { id:8, label:'week 8', dates:['16 ma','17 di','18 wo','19 do','20 vr','21 za','22 zo'] },
+                { id:9, label:'week 9', dates:['23 ma','24 di','25 wo','26 do','27 vr','28 za'] },
+            ];
+
+            function addGroupSums(obj) {
+                for (const [k, cfg] of Object.entries(GC))
+                    obj[sf(k)] = cfg.fields.reduce((s, f) => s + (obj[f] || 0), 0) || null;
+                return obj;
+            }
+
+            function buildPinnedBottom() {
+                const t = addGroupSums({
+                    _type:'totals', datum:'', dienst:'', publ:'',
+                    par:136.75, vak:0, ziek:0, bv:0, cal:0,
+                    bMaVr:0, bZaZo:0, bFst:0, c218:0, c418:0, c618:0, pauze:3.00,
+                    aMaVr:0, aZaZo:0, aFst:0,
+                    t22:10.00, t38:0, t47:65.00, t52:0, t60:31.75,
+                    ov100:0, ov125:0, ov150:0, ov175:3.00, ov200:7.25,
+                    vs25:0, vs50:0, vs75:0, vs100:0,
+                    thD:0, thA:0, reis:0, ext:0, _note:'',
+                });
+                return [t, { ...t, _type:'subtotals' }];
+            }
+
+            // ─────────────────────────────────────────────
+            //  GRID HEIGHT — fits content tightly; caps at available space
+            // ─────────────────────────────────────────────
+            const HDR_H  = 48;   // two header rows (22+26)
+            const FOOT_H = 50;   // two pinned rows (24+24) + 2px border
+            const ROW_H  = 21;
+            const WEEK_H = 26;
+
+            function computeContentHeight(rows) {
+                let h = HDR_H + FOOT_H;
+                for (const r of rows) {
+                    h += r._rowType === 'weekHeader' ? WEEK_H : ROW_H;
+                }
+                return h;
+            }
+
+            function applyGridHeight() {
+                if (!gridApi) return;
+                const stripH   = document.getElementById('toggleStrip').offsetHeight;
+                const available = window.innerHeight - stripH;
+                const rows      = buildRows();           // current visible rows
+                const needed    = computeContentHeight(rows);
+                const height    = Math.min(needed, available);
+                document.getElementById('myGrid').style.height = height + 'px';
+            }
+
+            // ─────────────────────────────────────────────
+            //  RENDERERS
+            // ─────────────────────────────────────────────
+            const ns = { display:'flex', alignItems:'center', justifyContent:'center', padding:'0 4px' };
+            const ls = { display:'flex', alignItems:'center', padding:'0 8px' };
+            const cs = { display:'flex', alignItems:'center', justifyContent:'center' };
+
+            function fmt(v) { return (v == null) ? '' : Number(v).toFixed(2); }
+
+            function numR(p) {
+                if (p.data._type === 'subtotals' || p.data._rowType === 'weekHeader') return '';
+                const s = fmt(p.value);
+                return s ? `<span style="display:block;text-align:center">${s}</span>` : '';
+            }
+
+            function makeFirstR(key) {
+                return function(p) {
+                    if (p.data._rowType === 'weekHeader') return '';
+                    if (p.data._type === 'subtotals') {
+                        const s = fmt(p.data[sf(key)]) || '0.00';
+                        return `<span class="merged-lbl">${s}</span>`;
+                    }
+                    return numR(p);
+                };
+            }
+
+            function datumR(p) {
+                if (p.data._rowType === 'weekHeader') {
+                    const col = collapsedWeeks.has(p.data._weekId);
+                    return `<div class="week-inner" onclick="toggleWeek(${p.data._weekId})">
+      <span class="week-chevron">${col ? '▶' : '▼'}</span>
+      <span class="week-text">${p.data._weekLabel}</span>
+    </div>`;
+                }
+                if (!p.value) return '';
+                const we = /\s(za|zo)$/.test(p.value);
+                return `<span style="font-weight:700;font-size:12px;color:${we?'#1a6060':'#1a2e2e'}">${p.value}</span>`;
+            }
+
+            function txtR(p) {
+                if (p.data._rowType === 'weekHeader' || !p.value) return '';
+                return `<span style="font-size:12px;text-align:center;display:block">${p.value}</span>`;
+            }
+
+            function detailsR(p) {
+                if (p.data._type === 'totals' || p.data._type === 'subtotals' || p.data._rowType === 'weekHeader') return '';
+                return `<span class="lnk" onclick="alert('Correctie: ${p.data.datum}')">Correctie</span>`;
+            }
+
+            // ─────────────────────────────────────────────
+            //  COLUMNS
+            // ─────────────────────────────────────────────
+            function buildCols() {
+                const dienst = {
+                    headerName: 'DIENST', marryChildren: true,
+                    children: [
+                        { field:'datum',  headerName:'datum',        width:66, minWidth:50, pinned:'left',
+                            cellRenderer:datumR, cellStyle:ls,
+                            colSpan: p => p.data._rowType === 'weekHeader' ? 3 : 1 },
+                        { field:'dienst', headerName:'dienst',       width:66, minWidth:48, pinned:'left',
+                            cellRenderer:txtR, cellStyle:cs },
+                        { field:'publ',   headerName:'publ.\ndienst',width:80, minWidth:50, pinned:'left',
+                            cellRenderer:txtR, cellStyle:cs },
+                    ]
+                };
+
+                const groups = Object.entries(GC).map(([key, cfg]) => {
+                    const isCol = collapsedGroups.has(key);
+                    const children = cfg.fields.map((f, i) => ({
+                        field: f, headerName: cfg.hdrs[i],
+                        width: cfg.ws[i], minWidth: 30,
+                        hide: isCol,
+                        cellStyle: ns,
+                        cellRenderer: i === 0 ? makeFirstR(key) : numR,
+                        ...(i === 0 ? { colSpan: p => p.data._type === 'subtotals' ? cfg.fields.length : 1 } : {}),
+                    }));
+                    return { headerName: key, marryChildren: true, children };
+                });
+
+                const details = {
+                    headerName: 'DETAILS', marryChildren: true,
+                    children: [{
+                        field: '_note', headerName: 'formulieren / correcties',
+                        width: 160, minWidth: 120, flex: 1,
+                        cellRenderer: detailsR,
+                        cellStyle: { display:'flex', alignItems:'center', padding:'0 8px' },
+                    }]
+                };
+
+                return [dienst, ...groups, details];
+            }
+
+            // ─────────────────────────────────────────────
+            //  ROW DATA
+            // ─────────────────────────────────────────────
+            function buildRows() {
+                const rows = [];
+                for (const w of WEEKS) {
+                    rows.push({ _rowType:'weekHeader', _weekId:w.id, _weekLabel:w.label, datum:'', dienst:'', publ:'', _note:'' });
+                    if (!collapsedWeeks.has(w.id))
+                        rows.push(...RAW.filter(d => w.dates.includes(d.datum)));
+                }
+                return rows;
+            }
+
+            // ─────────────────────────────────────────────
+            //  TOGGLES
+            // ─────────────────────────────────────────────
+            function _toggleGroup(key) {
+                if (collapsedGroups.has(key)) collapsedGroups.delete(key);
+                else collapsedGroups.add(key);
+                renderPills();
+                const hide = collapsedGroups.has(key);
+                for (const f of GC[key].fields) gridApi.setColumnVisible(f, !hide);
+                setTimeout(() => { gridApi.sizeColumnsToFit(); applyGridHeight(); }, 20);
+            }
+
+            function _toggleWeek(id) {
+                if (collapsedWeeks.has(id)) collapsedWeeks.delete(id);
+                else collapsedWeeks.add(id);
+                gridApi.setGridOption('rowData', buildRows());
+                applyGridHeight();
+            }
+
+            // ─────────────────────────────────────────────
+            //  PILLS  — arrows point INWARD when expanded (will collapse)
+            //           arrows point OUTWARD when collapsed (will expand)
+            //
+            //  Inward  = ▶ label ◀   (arrows face the label — squeezing it)
+            //  Outward = ◀ label ▶   (arrows face away — stretching it)
+            // ─────────────────────────────────────────────
+            function renderPills() {
+                const strip = document.getElementById('toggleStrip');
+                strip.innerHTML = '';
+                for (const key of Object.keys(GC)) {
+                    const isCol = collapsedGroups.has(key);
+                    const btn   = document.createElement('button');
+                    btn.className = 'tog-pill' + (isCol ? ' closed' : '');
+                    btn.title = isCol ? 'Uitklappen' : 'Inklappen';
+
+                    // Expanded (visible): ▶ label ◀  — arrows point inward, ready to collapse
+                    // Collapsed (hidden): ◀ label ▶  — arrows point outward, ready to expand
+                    const aL = isCol ? '◀' : '▶';
+                    const aR = isCol ? '▶' : '◀';
+
+                    btn.innerHTML = `<span class="pill-arrow">${aL}</span>${PILL_LABELS[key]}<span class="pill-arrow">${aR}</span>`;
+                    btn.addEventListener('click', () => _toggleGroup(key));
+                    strip.appendChild(btn);
+                }
+            }
+
+            // ─────────────────────────────────────────────
+            //  GRID
+            // ─────────────────────────────────────────────
+            const gridOptions = {
+                columnDefs: buildCols(),
+                rowData: buildRows(),
+                pinnedBottomRowData: buildPinnedBottom(),
+                headerHeight: 26,
+                groupHeaderHeight: 22,
+                defaultColDef: {
+                    resizable: true, sortable: false, filter: false, suppressMovable: true,
+                    wrapHeaderText: true, autoHeaderHeight: true,
+                },
+                suppressHorizontalScroll: false,
+                alwaysShowHorizontalScroll: true,
+                domLayout: 'normal',
+                animateRows: false,
+                suppressCellFocus: true,
+                getRowClass(p) {
+                    if (p.data._rowType === 'weekHeader') return 'week-row';
+                    if (/\s(za|zo)$/.test(p.data.datum || '')) return 'weekend-row';
+                    return '';
+                },
+                getRowStyle(p) {
+                    if (!p.node.rowPinned) return null;
+                    if (p.data._type === 'totals')    return { background:'#3a9898', color:'#fff', fontWeight:'700' };
+                    if (p.data._type === 'subtotals') return { background:'#2e8080', color:'rgba(255,255,255,0.92)', fontWeight:'600' };
+                    return null;
+                },
+                getRowHeight(p) {
+                    if (p.node.rowPinned) return 24;
+                    if (p.data._rowType === 'weekHeader') return 26;
+                    return 21;
+                },
+                onGridReady(p) {
+                    gridApi = p.api;
+                    applyGridHeight();
+                    p.api.sizeColumnsToFit();
+                },
+                onGridSizeChanged(p) {
+                    p.api.sizeColumnsToFit();
+                    applyGridHeight();
+                },
+            };
+
+            document.addEventListener('DOMContentLoaded', () => {
+                renderPills();
+                gridApi = agGrid.createGrid(document.getElementById('myGrid'), gridOptions);
+                window.addEventListener('resize', () => {
+                    if (gridApi) { gridApi.sizeColumnsToFit(); applyGridHeight(); }
+                });
+            });
+        </script>
+    </body>
+</html>
